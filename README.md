@@ -23,5 +23,5 @@ docs/          คู่มือติดตั้ง-backend.md, สถาน�
 ## ข้อควรระวัง
 - **ห้าม commit ความลับ** (`LINE_CHANNEL_TOKEN`, `IAPP_API_KEY`, `ADMIN_KEY`, `WEBHOOK_SECRET`) — เก็บใน Script Properties ของ Apps Script เท่านั้น
 - ค่า `API` ใน `dashboard.html` / `order.html` เป็น URL ของ Web app ใส่ตอนติดตั้ง
-- `order.html` (ไฟล์ประกอบ ฝังรูปและไลบรารี QR) ยังไม่ได้อยู่ใน repo นี้ — โลจิกอยู่ใน `web/order-app.js`
+- `web/order.html` คือไฟล์ประกอบ (เปลือก HTML + ไลบรารี QR + `promptpay.js` + `order-app.js`) ยังไม่มีรูปเมนูฝังในไฟล์ — ใส่ลิงก์รูปในคอลัมน์รูปของชีต Menu ; ถ้าแก้ `order-app.js` หรือ `promptpay.js` ต้องประกอบ `order.html` ใหม่
 - ระบบยังไม่เคยทดสอบกับ LINE/Google/iApp ของจริง
