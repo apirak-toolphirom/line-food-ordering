@@ -535,7 +535,10 @@ function handleEvent_(ev) {
   if (ev.type !== 'message' || !ev.message) return;
   const m = ev.message;
   if (m.type === 'text') {
-    if (/^\/groupid\b/i.test(String(m.text || '').trim()) && src.groupId) reply_(ev.replyToken, 'GroupId: ' + src.groupId);
+    const txt = String(m.text || '').trim();
+    if (/^\/groupid\b/i.test(txt) && src.groupId) { reply_(ev.replyToken, 'GroupId: ' + src.groupId); return; }
+    // พิมพ์ /สั่ง (หรือ /order, /menu, /เมนู, /สั่งอาหาร) ในกลุ่ม → บอทตอบการ์ดมีปุ่มเปิดหน้าสั่งอาหาร (reply ไม่นับโควตา)
+    if (/^\/(order|menu|สั่ง|สั่งอาหาร|เมนู)\s*$/i.test(txt) && src.groupId && (!c.GROUP_ID || String(c.GROUP_ID) === src.groupId)) replyOrderButton_(ev.replyToken);
     return;
   }
   if (m.type !== 'image') return;
@@ -658,16 +661,40 @@ function ocr_(blob) {
 }
 
 function reply_(replyToken, text) {
+  replyMessages_(replyToken, [{ type: 'text', text: String(text).slice(0, 4900) }]);
+}
+
+function replyMessages_(replyToken, messages) {
   if (!replyToken) return;
   const t = props_().getProperty('LINE_CHANNEL_TOKEN');
   if (!t) { console.error('ไม่มี LINE_CHANNEL_TOKEN'); return; }
   try {
-    UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
+    const res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
       method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + t },
-      payload: JSON.stringify({ replyToken: replyToken, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] }),
+      payload: JSON.stringify({ replyToken: replyToken, messages: messages }),
       muteHttpExceptions: true
     });
+    if (res.getResponseCode() !== 200) console.error('reply ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   } catch (err) { console.error('reply: ' + err.message); }
+}
+
+// การ์ดปุ่มเปิดหน้าสั่งอาหาร (LIFF) ในกลุ่ม
+function replyOrderButton_(replyToken) {
+  const c = cfg_(), liffId = String(c.LIFF_ID || '').trim(), shop = String(c.SHOP_NAME || 'สั่งอาหาร');
+  if (!liffId) { reply_(replyToken, 'ยังไม่ได้ตั้งค่า LIFF_ID ในหน้า Config'); return; }
+  replyMessages_(replyToken, [{
+    type: 'flex', altText: '🍳 ' + shop + ' — กดเพื่อสั่งอาหาร',
+    contents: {
+      type: 'bubble',
+      body: { type: 'box', layout: 'vertical', spacing: 'md', contents: [
+        { type: 'text', text: '🍳 ' + shop, weight: 'bold', size: 'lg', wrap: true },
+        { type: 'text', text: 'กดปุ่มเพื่อเลือกเมนูและสั่งอาหาร โอนเงินแล้วส่งสลิปในกลุ่มนี้', size: 'sm', color: '#666666', wrap: true }
+      ] },
+      footer: { type: 'box', layout: 'vertical', contents: [
+        { type: 'button', style: 'primary', color: '#C8321F', action: { type: 'uri', label: 'สั่งอาหาร', uri: 'https://liff.line.me/' + liffId } }
+      ] }
+    }
+  }]);
 }
 
 // ---------------------------------------------------------------
