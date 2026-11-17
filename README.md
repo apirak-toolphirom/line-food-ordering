@@ -18,7 +18,9 @@ docs/          คู่มือติดตั้ง-backend.md, สถาน�
 - ราคาคิดฝั่งเซิร์ฟเวอร์เสมอ
 
 ## เริ่มใช้งาน
-ดู [docs/คู่มือติดตั้ง-backend.md](docs/คู่มือติดตั้ง-backend.md) และสถานะล่าสุดใน [docs/สถานะงาน.md](docs/สถานะงาน.md)
+- ตั้งค่า LINE (OA, Messaging API, LIFF, กลุ่มทดสอบ) ทีละคลิก: [docs/คู่มือตั้งค่า-LINE.md](docs/คู่มือตั้งค่า-LINE.md)
+- ติดตั้ง backend (Sheet + Apps Script): [docs/คู่มือติดตั้ง-backend.md](docs/คู่มือติดตั้ง-backend.md)
+- สถานะล่าสุด: [docs/สถานะงาน.md](docs/สถานะงาน.md)
 
 ## ข้อควรระวัง
 - **ห้าม commit ความลับ** (`LINE_CHANNEL_TOKEN`, `IAPP_API_KEY`, `ADMIN_KEY`, `WEBHOOK_SECRET`) — เก็บใน Script Properties ของ Apps Script เท่านั้น
