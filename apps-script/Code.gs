@@ -78,6 +78,7 @@ const MENU_SEED = [
 
 // เมนูร้านชุดอบรม (ตรงกับ data/menu-ร้านอบรม.csv) — เติมด้วย addTrainingShops()
 // [id, หมวด, ชื่อ, ธรรมดา, พิเศษ, ราคาเดียว, ตัวเลือก(คั่น |), รูป, หยุดขาย, ร้าน, ตัวเลือกราคา(ชื่อ:ราคา|…), ไม่มีไข่]
+const TRAINING_MOCK_PROMPTPAY = '0857659669';
 const TRAINING_MENU_SEED = [
   [101, "ขนมปังปิ้ง", "ขนมปังปิ้งเนยนม", "", "", 20, "", "img/t0.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
   [102, "ขนมปังปิ้ง", "ขนมปังปิ้งเนยน้ำตาล", "", "", 20, "", "img/t1.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
@@ -365,8 +366,13 @@ function addTrainingShops() {
   if (rows.length) sh_('Menu').getRange(sh_('Menu').getLastRow() + 1, 1, rows.length, SCHEMA.Menu.cols.length).setValues(rows);
 
   const shops = TRAINING_MENU_SEED.map(function (r) { return r[9]; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
-  const known = readTable_('Shops').map(function (r) { return String(r['ร้าน']); });
-  shops.forEach(function (n) { if (known.indexOf(n) < 0) appendRow_('Shops', { 'ร้าน': n, 'หมายเหตุ': 'ใส่ PROMPTPAY_ID ของร้านนี้' }); });
+  // พร้อมเพย์จำลองสำหรับทดสอบ (ทั้ง 3 ร้าน) — เปลี่ยนเป็นของจริงในชีต Shops ก่อนใช้งานจริง
+  const known = readTable_('Shops');
+  shops.forEach(function (n) {
+    const r = known.filter(function (x) { return String(x['ร้าน']) === n; })[0];
+    if (!r) appendRow_('Shops', { 'ร้าน': n, PROMPTPAY_ID: TRAINING_MOCK_PROMPTPAY, 'หมายเหตุ': 'เลขทดสอบ — เปลี่ยนเป็นพร้อมเพย์จริงของร้าน' });
+    else if (!String(r.PROMPTPAY_ID || '').trim()) updateRow_('Shops', r._row, { PROMPTPAY_ID: TRAINING_MOCK_PROMPTPAY, 'หมายเหตุ': 'เลขทดสอบ — เปลี่ยนเป็นพร้อมเพย์จริงของร้าน' });
+  });
 
   if (!readTable_('Events').some(function (r) { return String(r.eventId) === 'EV1'; }))
     appendRow_('Events', { eventId: 'EV1', 'ชื่อกิจกรรม': 'อบรมตัวอย่าง', 'สถานที่': 'ใส่สถานที่', 'วันที่': '', 'ร้าน': shops.join('|'),

@@ -18,6 +18,7 @@ m=api({action:'menu'});ok(m.chooseEvent&&m.events.length===0&&/ยังไม�
 setRow('Events','EV1','เปิดใช้','TRUE');setRow('Events','EV1','GROUP_ID','G1');
 m=api({action:'menu'});ok(m.ok&&m.event.id==='EV1'&&m.menu.length===63&&m.shops.length===3,'ev menu '+m.menu.length);
 const latte=m.menu.find(x=>x.name==='ลาเต้');ok(latte.opts.length===3&&latte.opts[1].name==='เย็น'&&latte.opts[1].price===40&&latte.choices.length===3&&latte.noEgg,'opts');
+ok(SS.sheets.Shops.d.slice(1).every(r=>r[1]==='0857659669'),'mock pp');SS.sheets.Shops.d[1][1]='';reset();
 r=api({action:'submitOrder',name:'ข',phone:'0822222222',reqId:'b1',items:[{id:101,qty:2}]});ok(!r.ok&&/พร้อมเพย์/.test(r.error),'shop pp required: '+r.error);
 const shops=SS.sheets.Shops.d;shops[1][1]='0811110001';shops[2][1]='0811110002';shops[3][1]='0811110003';reset();
 r=api({action:'submitOrder',name:'ข',phone:'0822222222',reqId:'b1',items:[{id:101,qty:2,fried:true},{id:309,opt:'เย็น',choice:'หวานน้อย',qty:1},{id:201,qty:1,omelet:true},{id:309,opt:'ปั่นมาก',qty:1}]});
