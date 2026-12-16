@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สั่งอาหารและเครื่องดื่ม</title>
+<meta name="claude:search" content="หน้าสั่งอาหารและเครื่องดื่มสำหรับผู้เข้าอบรม มีรูปเมนูขนมปังปิ้ง ข้าว และเครื่องดื่มแบบร้อน เย็น ปั่น พร้อมราคา ลูกค้ากรอกชื่อและเบอร์โทร สแกนจ่าย แนบสลิปเพื่อตรวจสลิปปลอม แล้วส่งออเดอร์เข้าแชต LINE Official Account. หน้าตาเหมือนแอปสั่งอาหารบนมือถือ สีแดงอุ่น มีแถบตะกร้าด้านล่าง.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8ee,#1d1210);--card:light-dark(#ffffff,#2a1a16);--ink:light-dark(#2b140c,#fbeee2);--mute:light-dark(#7a5a4c,#c9ab9b);
+--red:#d7261e;--choc:light-dark(#4a2414,#f0d7c4);--butter:#ffc93c;--line:light-dark(#f0dfcf,#3d2820);--green:#06c755;--ok:light-dark(#0b7a3b,#5fd68f);--bad:light-dark(#b3170f,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sarabun,system-ui,sans-serif;overflow-x:clip;padding-bottom:100px}
+h1,h2,h3,.btn,.tab,.price{font-family:Mitr,Sarabun,sans-serif;font-weight:500}
+header{background:var(--red);color:#fff;padding:26px 16px 70px}
+header .in,main{max-width:860px;margin:0 auto}
+h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:0 0 8px}
+header p{margin:0;opacity:.92}
+.who{max-width:860px;margin:-50px auto 0;padding:0 16px}
+.who>div{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:0 6px 24px #4a241422;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.who label{display:grid;gap:4px}
+label{font-size:14px;color:var(--mute)}
+input,textarea{font:16px Sarabun,sans-serif;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--butter);outline-offset:1px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px;display:flex;gap:8px;overflow-x:auto;max-width:860px;margin:0 auto}
+.tab{flex:none;border:0;border-radius:99px;padding:10px 18px;min-height:44px;font-size:16px;background:var(--card);color:var(--choc);cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line)}
+.tab[aria-selected=true]{background:var(--choc);color:var(--bg);box-shadow:none}
+main{padding:0 16px}
+h2{font-size:22px;margin:22px 0 4px;color:var(--choc)}
+h3{font-size:18px;margin:20px 0 8px;color:var(--red)}
+.sweet{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 4px;font-size:14px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.grid.cup{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.item{background:var(--card);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px var(--line)}
+.ph{background:#fff;display:flex;justify-content:center;align-items:center;aspect-ratio:16/7}
+.cup .ph{aspect-ratio:4/3}
+.ph img{width:100%;height:100%;object-fit:cover}
+.cup .ph img{object-fit:contain}
+.ph.none{font:600 40px Mitr,sans-serif;color:var(--red);background:light-dark(#ffe9d6,#3a2219)}
+.body{padding:10px 12px 12px;display:grid;gap:8px;flex:1;align-content:space-between}
+.name{font-weight:600;line-height:1.3}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:0;border-radius:12px;min-height:44px;padding:6px 10px;font:15px Mitr,sans-serif;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer}
+.chip b{color:var(--red);font-weight:600}
+.chip.on{background:var(--butter);color:#2b140c;box-shadow:none}
+.chip.on b{color:#2b140c}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.add{border:0;border-radius:12px;min-height:44px;min-width:76px;padding:6px 14px;font:16px Mitr,sans-serif;background:var(--red);color:#fff;cursor:pointer}
+.price{color:var(--red);font-size:20px}
+.qty{display:inline-flex;align-items:center;gap:6px}
+.qty button{width:40px;height:40px;border-radius:50%;border:0;font:20px Mitr,sans-serif;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:9;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--choc);color:var(--bg)}
+.bar .in{max-width:860px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.bar strong{font:22px Mitr,sans-serif}
+.btn{border:0;border-radius:14px;min-height:48px;padding:10px 20px;font-size:17px;cursor:pointer;background:var(--butter);color:#2b140c}
+.btn.line{background:var(--green);color:#fff;width:100%}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.sheet{position:fixed;inset:0;z-index:20;background:#0008;display:none;align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+.panel{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.panel h2{margin-top:0}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row img,.row .ni{width:48px;height:48px;border-radius:10px;object-fit:cover;background:#fff}
+.row small{display:block;color:var(--mute)}
+.total{display:flex;justify-content:space-between;font:22px Mitr,sans-serif;margin:14px 0}
+.stack{display:grid;gap:10px;margin-top:12px}
+.step{background:var(--card);border-radius:16px;padding:14px;margin-top:12px;box-shadow:inset 0 0 0 1px var(--line)}
+.step h3{margin:0 0 8px;color:var(--choc)}
+.qr{display:grid;justify-items:center;gap:6px;text-align:center}
+.qr img{width:220px;max-width:100%;image-rendering:pixelated;background:#fff;padding:8px;border-radius:12px}
+.drop{display:grid;place-items:center;gap:6px;border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;cursor:pointer;min-height:96px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.slipimg{max-height:220px;border-radius:12px;display:block;margin:8px auto 0}
+.res{margin-top:10px;padding:10px 12px;border-radius:12px;font-weight:600}
+.res.ok{background:light-dark(#e3f7ea,#163222);color:var(--ok)}
+.res.bad{background:light-dark(#fde6e4,#3a1714);color:var(--bad)}
+.res.wait{background:light-dark(#fff3cf,#3a2f10);color:var(--ink)}
+.res small{display:block;font-weight:400;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.done{text-align:center;padding:24px 8px}
+.err{color:var(--bad);font-size:14px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>สั่งอาหารและเครื่องดื่ม</h1>
+<p>เลือกเมนู ชำระเงิน แนบสลิป แล้วส่งออเดอร์เข้า LINE</p>
+</div></header>
+
+<div class="who"><div>
+<label>ชื่อผู้สั่ง *<input id="nm" autocomplete="name" placeholder="เช่น สมชาย ใจดี"></label>
+<label>เบอร์โทร *<input id="ph" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" placeholder="08xxxxxxxx"></label>
+</div></div>
+
+<nav id="tabs" role="tablist"></nav>
+<main id="menu"></main>
+
+<div class="bar"><div class="in">
+<div><div id="cnt">ยังไม่มีรายการ</div><strong id="sum">0 บาท</strong></div>
+<button class="btn" id="open" disabled>ตะกร้า / ชำระเงิน</button>
+</div></div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
+<script>
+{
+/* ================= ตั้งค่า (แก้เฉพาะส่วนนี้) =================
+ OA_ID         LINE ID ของ OA เช่น '@abc1234'  → ปุ่มส่งออเดอร์จะเปิดแชต OA พร้อมข้อความออเดอร์
+ LIFF_ID       ถ้าสร้าง LIFF แล้ว ใส่ เช่น '2001234567-AbCdEfGh' → เปิดใน LINE กดส่งแล้วข้อความเข้า OA อัตโนมัติ
+ PROMPTPAY_ID  เบอร์มือถือ/เลขบัตร ปชช. ของพร้อมเพย์ร้าน → แสดง QR ตามยอดเงิน
+ PAY_NAME      ชื่อบัญชีที่แสดงใต้ QR
+ VERIFY_URL    URL ของ Google Apps Script (code.gs) ที่ตรวจสลิปกับธนาคารผ่าน EasySlip และบันทึกออเดอร์ลง Google Sheet
+ REQUIRE_SLIP  true = ต้องแนบสลิปที่ผ่านการตรวจก่อนจึงส่งออเดอร์ได้
+*/
+const OA_ID='', LIFF_ID='', PROMPTPAY_ID='', PAY_NAME='', VERIFY_URL='';
+const REQUIRE_SLIP=true;
+
+const T='ขนมปังปิ้ง',R='ข้าว',D='เครื่องดื่ม',H='ร้อน',I='เย็น',F='ปั่น';
+const p=(h,i,f)=>{const o=[];if(h)o.push([H,h]);if(i)o.push([I,i]);if(f)o.push([F,f]);return o};
+const menu=[
+ {tab:T,groups:[{name:'',img:'t',items:[
+  ['ขนมปังปิ้งเนยนม',20],['ขนมปังปิ้งเนยน้ำตาล',20],['ขนมปังปิ้งเนยช็อคโกแลต',25],['ขนมปังปิ้งนมคาราเมล',25],
+  ['ขนมปังปิ้งกล้วยหอมช็อกโกแลต',39],['ขนมปังปิ้งนูเทลล่า',39],['ขนมปังปิ้งวิปครีม',39]]}]},
+ {tab:R,groups:[{name:'',img:'r',items:[
+  ['ข้าวพะแนงหมู',60],['ข้าวมันไก่',60],['ข้าวผัดหมู',50],['ข้าวกะเพราหมูสับ',50],['ข้าวไข่เจียวหมูสับ',50]]}]},
+ {tab:D,drink:true,groups:[
+  {name:'Americano',img:'am',items:[['อเมริกาโน่',p(30,40)],['อเมริกาโน่มะพร้าว',p(0,50)],['อเมริกาโน่น้ำผึ้ง',p(0,50)],['อเมริกาโน่น้ำผึ้งมะนาว',p(0,50)],['อเมริกาโน่น้ำผึ้งมะนาวโซดา',p(0,50)],['อเมริกาโน่ส้ม',p(0,50)]]},
+  {name:'Coffee',img:'co',items:[['เอสเปรสโซ่',p(30,40,50)],['คาปูชิโน่',p(30,40,50)],['ลาเต้',p(30,40,50)],['มอคค่า',p(40,50,60)],['คาราเมลมัคคิอาโต้',p(40,50,60)]]},
+  {name:'Matcha',img:'ma',items:[['เพียวมัทฉะ',p(0,60,70)],['มัทฉะนูเทลล่า',p(0,70)],['มัทฉะลาเต้',p(0,60,70)],['มัทฉะมะพร้าว',p(0,70)],['มัทฉะน้ำผึ้งมะนาว',p(0,70)],['มัทฉะสตรอเบอร์รี่',p(0,70)]]},
+  {name:'ชา',img:'te',items:[['ชาไทย',p(0,40,50)],['ชาไทยชีส',p(0,50)],['ชาไทยมะพร้าว',p(0,50)],['ชาเขียวนมสด',p(30,40,50)],['ชาเขียวนมสดสตรอเบอร์รี่',p(0,40)],['ชานมไต้หวัน',p(0,30,40)],['ชาเขียวมะนาว',p(0,40)],['ชาเขียวน้ำผึ้งมะนาว',p(0,40)],['ชามะลิ',p(0,30)],['ชาพีช',p(0,30)]]},
+  {name:'นม / โกโก้',img:'mi',items:[['นมสด',p(40,50,60)],['นมสดคาราเมล',p(40,50,60)],['นมชมพู',p(0,50)],['ช็อคโกแลต',p(30,40,50)],['โกโก้',p(30,40,50)],['ดาร์กโกโก้',p(40,50,60)],['โกโก้มิ้นท์',p(0,50)],['โกโก้สตรอเบอร์รี่',p(0,50)],['โกโก้นูเทลล่า',p(0,50)],['โกโก้นมชมพู',p(0,50)]]},
+  {name:'โซดา',img:'so',items:['ยูสุ','องุ่น','ราสเบอร์รี่','เลม่อน','บลูฮาวาย','สตรอเบอร์รี่','แดง','แดงมะนาว','บลูเบอร์รี่','น้ำผึ้งมะนาว','ลิ้นจี่','พีช'].map(n=>[n+'โซดา',p(0,30)])},
+  {name:'อื่น ๆ',plain:true,items:[['น้ำเปล่า',10],['เป๊ปซี่กระป๋อง',15]]}
+ ]}
+];
+const SWEET=['หวานปกติ','หวานน้อย','ไม่หวาน'];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tab=0,sweet=0,cart=[],pick={},liffReady=false,slip=null; // slip={status:'ok'|'bad'|'wait'|'local', ref, msg, url}
+try{cart=JSON.parse(localStorage.getItem('cart')||'[]');$('#nm').value=localStorage.getItem('nm')||'';$('#ph').value=localStorage.getItem('ph')||''}catch(e){}
+const save=()=>{try{localStorage.setItem('cart',JSON.stringify(cart));localStorage.setItem('nm',$('#nm').value);localStorage.setItem('ph',$('#ph').value)}catch(e){}};
+
+const imgOf=(g,ii)=>g.img?`img/${g.img}${ii}.jpg`:'';
+function renderTabs(){$('#tabs').innerHTML=menu.map((m,i)=>`<button class="tab" role="tab" aria-selected="${i===tab}" data-t="${i}">${m.tab}</button>`).join('')}
+function renderMenu(){
+ const m=menu[tab];let h='';
+ if(m.drink)h+=`<div class="sweet">ความหวาน: ${SWEET.map((s,i)=>`<button class="chip ${i===sweet?'on':''}" data-sw="${i}">${s}</button>`).join('')}</div>`;
+ m.groups.forEach((g,gi)=>{
+  if(g.name)h+=`<h3>${g.name}</h3>`;
+  h+=`<div class="grid ${m.drink?'cup':''}">`+g.items.map((it,ii)=>{
+   const id=`${tab}-${gi}-${ii}`,src=imgOf(g,ii);
+   const ph=src?`<div class="ph"><img src="${src}" alt="${it[0]}" loading="lazy"></div>`:`<div class="ph none">฿${it[1]}</div>`;
+   if(typeof it[1]==='number')return `<div class="item">${ph}<div class="body"><div class="name">${it[0]}</div><div class="foot"><span class="price">${it[1]} บาท</span><button class="add" data-add="${id}">+ เพิ่ม</button></div></div></div>`;
+   const sel=pick[id]??0;
+   return `<div class="item">${ph}<div class="body"><div class="name">${it[0]}</div><div class="opts">${it[1].map((o,oi)=>`<button class="chip ${oi===sel?'on':''}" data-pk="${id}" data-o="${oi}">${o[0]} <b>${o[1]}</b></button>`).join('')}</div><button class="add" data-add="${id}">+ เพิ่ม</button></div></div>`;
+  }).join('')+'</div>';
+ });
+ $('#menu').innerHTML=h;
+}
+function find(id){const [t,g,i]=id.split('-').map(Number);const G=menu[t].groups[g];return {m:menu[t],g:G,it:G.items[i],img:imgOf(G,i)}}
+function add(id){
+ const {m,g,it,img}=find(id);let line;
+ if(typeof it[1]==='number')line={n:it[0],o:'',p:it[1],img};
+ else{const o=it[1][pick[id]??0];line={n:it[0],o:o[0]+(m.drink&&!g.plain?' · '+SWEET[sweet]:''),p:o[1],img}}
+ const k=line.n+'|'+line.o,ex=cart.find(c=>c.n+'|'+c.o===k);
+ if(ex)ex.q++;else cart.push({...line,q:1});
+ slip=null;save();renderBar();toast('เพิ่ม '+line.n+' แล้ว');
+}
+const total=()=>cart.reduce((a,c)=>a+c.p*c.q,0);
+const count=()=>cart.reduce((a,c)=>a+c.q,0);
+function renderBar(){
+ $('#cnt').textContent=count()?`${count()} รายการ`:'ยังไม่มีรายการ';
+ $('#sum').textContent=total().toLocaleString('th-TH')+' บาท';
+ $('#open').disabled=!count();
+}
+const phone=()=>$('#ph').value.replace(/\D/g,'');
+function orderText(){
+ const note=($('#note')?.value||'').trim();
+ const s=slip?.status==='ok'?`✅ สลิปตรวจแล้ว เลขอ้างอิง ${slip.ref}`:slip?.status==='local'?`🟡 แนบสลิปแล้ว (ตรวจรูปแบบ QR) อ้างอิง ${slip.ref}`:'⚠️ ยังไม่ได้แนบสลิป';
+ return ['🧾 ออเดอร์อาหาร/เครื่องดื่ม','ชื่อ: '+$('#nm').value.trim(),'โทร: '+phone(),
+  ...cart.map((c,i)=>`${i+1}. ${c.n}${c.o?' ('+c.o+')':''} x${c.q} = ${c.p*c.q} บ.`),
+  'รวม '+total()+' บาท',s,...(note?['หมายเหตุ: '+note]:[])].join('\n');
+}
+
+/* ---------- PromptPay QR ---------- */
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;
+function promptpay(id,amt){
+ id=id.replace(/\D/g,'');
+ const acc=id.length>=13?f('02',id):f('01',('0000000000000'+id.replace(/^0/,'66')).slice(-13));
+ const s=f('00','01')+f('01','12')+f('29',f('00','A000000677010111')+acc)+f('53','764')+f('54',amt.toFixed(2))+f('58','TH')+'6304';
+ return s+crc16(s);
+}
+function qrImg(text){if(!window.qrcode)return '';const q=qrcode(0,'M');q.addData(text);q.make();return q.createDataURL(6,2)}
+
+/* ---------- ตรวจสลิป ---------- */
+function tlv(s){const o={};let i=0;while(i<s.length){const t=s.substr(i,2),l=parseInt(s.substr(i+2,2),10);if(isNaN(l)||i+4+l>s.length)return null;o[t]=s.substr(i+4,l);i+=4+l}return o}
+function localCheck(payload){
+ const top=tlv(payload);
+ if(!top||!top['00'])return {ok:false,msg:'QR ในรูปไม่ใช่ QR ของสลิปโอนเงิน'};
+ const sub=tlv(top['00'])||{};
+ const ref=sub['02']||'';
+ if(!ref)return {ok:false,msg:'ไม่พบเลขอ้างอิงธุรกรรมใน QR'};
+ let crcOk=null;
+ if(top['91']!==undefined){
+  const v=top['91'].toUpperCase().padStart(4,'0'),base=payload.slice(0,payload.length-top['91'].length-4);
+  crcOk=crc16(base+'91'+String(top['91'].length).padStart(2,'0'))===v||crc16(base+'9104')===v;
+ }
+ return {ok:true,ref,crcOk};
+}
+function usedRefs(){try{return JSON.parse(localStorage.getItem('refs')||'[]')}catch(e){return[]}}
+function markUsed(ref){try{const r=usedRefs();r.push(ref);localStorage.setItem('refs',JSON.stringify(r.slice(-200)))}catch(e){}}
+async function readQR(file){
+ const bmp=await createImageBitmap(file);
+ for(const max of [1600,1000,700]){
+  const k=Math.min(1,max/Math.max(bmp.width,bmp.height)),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,0,w,h);
+  const r=window.jsQR&&jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});
+  if(r)return r.data;
+ }
+ return null;
+}
+async function onSlip(file){
+ if(!file)return;
+ if(!/^image\//.test(file.type)){slip={status:'bad',msg:'กรุณาเลือกไฟล์รูปภาพสลิป'};renderSheet();return}
+ const url=URL.createObjectURL(file);
+ slip={status:'wait',msg:'กำลังอ่าน QR บนสลิป…',url};renderSheet();
+ let payload=null;try{payload=await readQR(file)}catch(e){}
+ if(!payload){slip={status:'bad',url,msg:'ไม่พบ QR บนสลิป',sub:'สลิปจริงจากแอปธนาคารจะมี QR ตรวจสอบเสมอ อาจเป็นสลิปปลอม ภาพถูกตัด หรือไม่ชัด ลองแนบภาพสลิปเต็มใบอีกครั้ง'};renderSheet();return}
+ const lc=localCheck(payload);
+ if(!lc.ok){slip={status:'bad',url,msg:lc.msg};renderSheet();return}
+ if(lc.crcOk===false){slip={status:'bad',url,msg:'QR บนสลิปถูกแก้ไข (ค่าตรวจสอบไม่ตรง)',sub:'อาจเป็นสลิปปลอม'};renderSheet();return}
+ if(usedRefs().includes(lc.ref)){slip={status:'bad',url,msg:'สลิปนี้เคยใช้ส่งออเดอร์แล้ว'};renderSheet();return}
+ if(!VERIFY_URL){slip={status:'local',url,ref:lc.ref,msg:'อ่าน QR สลิปได้ รูปแบบถูกต้อง',sub:'ยังไม่ได้ตรวจยอดเงินกับธนาคาร (ร้านยังไม่ได้เปิดระบบตรวจสลิปออนไลน์)'};renderSheet();return}
+ slip={status:'wait',url,msg:'กำลังตรวจสลิปกับธนาคาร…'};renderSheet();
+ try{
+  const r=await fetch(VERIFY_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'verify',payload,amount:total(),name:$('#nm').value.trim(),phone:phone(),items:cart.map(c=>({n:c.n,o:c.o,q:c.q,p:c.p})),note:($('#note')?.value||'').trim()})}).then(r=>r.json());
+  slip=r.ok?{status:'ok',url,ref:r.transRef||lc.ref,msg:`สลิปถูกต้อง ยอด ${r.amount} บาท`,sub:r.receiver?'ผู้รับ: '+r.receiver:''}:{status:'bad',url,msg:r.reason||'ตรวจสลิปไม่ผ่าน'};
+ }catch(e){slip={status:'bad',url,msg:'เชื่อมต่อระบบตรวจสลิปไม่ได้ ลองใหม่อีกครั้ง'}}
+ renderSheet();
+}
+
+/* ---------- ตะกร้า ---------- */
+function renderSheet(){
+ const canLine=liffReady||OA_ID,amt=total();
+ const ready=!REQUIRE_SLIP||slip?.status==='ok'||slip?.status==='local';
+ const res=slip?`<div class="res ${slip.status==='local'?'ok':slip.status}">${esc(slip.msg)}${slip.sub?`<small>${esc(slip.sub)}</small>`:''}</div>`:'';
+ const noteVal=$('#note')?.value||'';
+ $('#panel').innerHTML=`<h2 id="sh">ตะกร้าของคุณ</h2>`+
+ cart.map((c,i)=>`<div class="row">${c.img?`<img src="${esc(c.img)}" alt="">`:'<span class="ni"></span>'}<div>${esc(c.n)}${c.o?`<small>${esc(c.o)}</small>`:''}</div><div class="qty"><button data-dq="${i}" aria-label="ลด">−</button><span>${c.q}</span><button data-iq="${i}" aria-label="เพิ่ม">+</button></div><span class="price">${c.p*c.q}</span></div>`).join('')+
+ `<div class="total"><span>รวมทั้งหมด</span><span>${amt} บาท</span></div>
+ <label for="note">หมายเหตุ (ถ้ามี)</label><textarea id="note" rows="2" placeholder="เช่น ไม่ใส่ผัก, เผ็ดน้อย">${esc(noteVal)}</textarea>
+ <div class="step"><h3>1. ชำระเงิน ${amt} บาท</h3>${PROMPTPAY_ID?`<div class="qr"><img alt="QR พร้อมเพย์ ${amt} บาท" src="${qrImg(promptpay(PROMPTPAY_ID,amt))}"><div>สแกนด้วยแอปธนาคาร ยอด <b>${amt} บาท</b>${PAY_NAME?'<br>'+esc(PAY_NAME):''}</div></div>`:'<p class="note">โอนตามช่องทางที่ร้านแจ้ง</p>'}</div>
+ <div class="step"><h3>2. แนบสลิป</h3>
+ <label class="drop"><input type="file" id="slip" accept="image/*"><span>${slip?.url?'แตะเพื่อเปลี่ยนสลิป':'แตะเพื่อเลือกรูปสลิป'}</span></label>
+ ${slip?.url?`<img class="slipimg" src="${slip.url}" alt="สลิปที่แนบ">`:''}${res}</div>
+ <div class="stack">
+ <button class="btn line" id="send" ${ready?'':'disabled'}>3. ${canLine?'ส่งออเดอร์เข้า LINE':'คัดลอกออเดอร์'}</button>
+ ${canLine?'<button class="btn ghost" id="copy">คัดลอกข้อความออเดอร์</button>':''}
+ <button class="btn ghost" id="close">เลือกเมนูต่อ</button></div>
+ ${ready?'':'<p class="note">ต้องแนบสลิปที่ตรวจผ่านก่อนจึงส่งออเดอร์ได้</p>'}`;
+}
+function openSheet(){
+ if(!$('#nm').value.trim()){$('#nm').focus();toast('กรุณากรอกชื่อผู้สั่ง');return}
+ if(!/^0\d{8,9}$/.test(phone())){$('#ph').focus();toast('กรุณากรอกเบอร์โทรให้ถูกต้อง');return}
+ renderSheet();$('#sheet').classList.add('open')
+}
+function closeSheet(){$('#sheet').classList.remove('open')}
+let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
+async function copy(){try{await navigator.clipboard.writeText(orderText());toast('คัดลอกแล้ว')}catch(e){toast('คัดลอกไม่ได้')}}
+function finished(){
+ if(slip?.ref)markUsed(slip.ref);
+ cart=[];slip=null;save();renderBar();
+ $('#panel').innerHTML='<div class="done"><h2>ส่งออเดอร์แล้ว ขอบคุณค่ะ</h2><p>ร้านจะยืนยันออเดอร์ในแชต LINE</p><button class="btn" id="close">กลับไปหน้าเมนู</button></div>';
+}
+async function send(){
+ const text=orderText();
+ if(liffReady&&liff.isInClient()){
+  try{await liff.sendMessages([{type:'text',text}]);finished();setTimeout(()=>liff.closeWindow(),1500);return}
+  catch(e){toast('ส่งผ่าน LINE ไม่สำเร็จ ลองอีกครั้ง')}
+ }
+ if(OA_ID){
+  const a=document.createElement('a');a.href='https://line.me/R/oaMessage/'+encodeURIComponent(OA_ID)+'/?'+encodeURIComponent(text);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+  finished();return;
+ }
+ copy();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b){if(e.target.id==='sheet')closeSheet();return}
+ const d=b.dataset;
+ if(d.t){tab=+d.t;renderTabs();renderMenu();scrollTo({top:$('#tabs').offsetTop-4})}
+ else if(d.sw){sweet=+d.sw;renderMenu()}
+ else if(d.pk){pick[d.pk]=+d.o;renderMenu()}
+ else if(d.add)add(d.add);
+ else if(d.iq){cart[+d.iq].q++;slip=null;save();renderBar();renderSheet()}
+ else if(d.dq){const c=cart[+d.dq];if(--c.q<=0)cart.splice(+d.dq,1);slip=null;save();renderBar();count()?renderSheet():closeSheet()}
+ else if(b.id==='open')openSheet();
+ else if(b.id==='close')closeSheet();
+ else if(b.id==='send')send();
+ else if(b.id==='copy')copy();
+});
+document.addEventListener('change',e=>{if(e.target.id==='slip')onSlip(e.target.files[0])});
+$('#nm').addEventListener('input',save);$('#ph').addEventListener('input',save);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+renderTabs();renderMenu();renderBar();
+
+if(LIFF_ID){
+ const s=document.createElement('script');s.src='https://static.line-scdn.net/liff/edge/2/sdk.js';
+ s.onload=()=>liff.init({liffId:LIFF_ID}).then(async()=>{
+  liffReady=true;
+  if(liff.isLoggedIn()&&!$('#nm').value){try{const pr=await liff.getProfile();$('#nm').value=pr.displayName;save()}catch(e){}}
+ }).catch(()=>{});
+ document.head.appendChild(s);
+}
+}
+</script>
+</body>
+</html>
