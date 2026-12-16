@@ -55,4 +55,11 @@ let ad=api({action:'adminOrders',key:H.props.ADMIN_KEY,eventId:'EV1'});ok(ad.ok&
 ad=api({action:'adminOrders',key:H.props.ADMIN_KEY});ok(ad.orders.length===4,'admin all');
 setRow('Events','EV1','เปิดใช้','');
 r=api({action:'submitOrder',eventId:'EV1',name:'ค',phone:'0833333333',items:[{id:101,qty:1}]});ok(!r.ok&&r.code==='closed','closed event');
+// ร้านพร้อมเพย์เดียวกัน คนละวัน: สลิปวันนี้ต้องไปออเดอร์วันนี้ แม้ยอดตรงกับออเดอร์เก่า
+{const O=SS.sheets.Orders,h=O.d[0],c=k=>h.indexOf(k);
+ const old=['T000101-001','2000-01-01','2000-01-01 10:00:00','TEST:ง','ง',JSON.stringify([{name:'x',qty:1,unit:50,extras:[]}]),50,'unpaid',0,'','','','EV1','ร้านขนมปังปิ้ง','0800000000'];
+ const nw=['T999999-002',call('today_'),'2099-01-01 00:00:00','TEST:ง','ง',JSON.stringify([{name:'y',qty:1,unit:60,extras:[]}]),60,'unpaid',0,'','','','EV1','168 Prosper café','0800000000'];
+ O.d.push(old,nw);SS.sheets.Shops.d.slice(1).forEach(r=>r[1]='0857659669');reset();
+ const s2=call('processSlip_','TEST:ง',slip(50,'REF0000000099','9669'),null,'m9','G1');
+ ok(s2.orderId==='T999999-002'&&s2.status==='short','same pp different day -> today '+JSON.stringify(s2));}
 console.log('PASS',n);

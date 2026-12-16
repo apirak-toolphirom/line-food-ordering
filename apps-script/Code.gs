@@ -810,11 +810,13 @@ function processSlip_(uid, text, replyToken, messageId, groupId) {
     const open = candidates_(readTable_('Orders').map(ordFromRow_), uid, groupId);
     if (!open.length) return { status: 'noorder' };
 
-    // มีหลายออเดอร์ (หลายร้าน/หลายรอบ) → ให้คะแนน: ผู้รับตรงร้าน +2, ยอดตรงยอดค้าง +1
+    // มีหลายออเดอร์ (หลายร้าน/หลายวัน) → ให้คะแนน: ผู้รับตรงร้าน +4, วันที่โอนตรงวันที่สั่ง +2, ยอดตรงยอดค้าง +1
+    // (ร้านที่ใช้พร้อมเพย์เดียวกันแต่ขายคนละวัน จะแยกกันด้วยวันที่บนสลิป)
     const payeeHit = function (o) { const l4 = shopInfo_(o.shop).last4; return !!l4 && text.indexOf(l4) >= 0; };
+    const slipDay = parsed.datetime ? fmt_(parsed.datetime, 'yyyy-MM-dd') : today_();
     let ord = open[0], best = -1;
     open.forEach(function (o) {
-      const sc = (payeeHit(o) ? 2 : 0) + (parsed.amount != null && round2_(o.total - o.paidAmount) === parsed.amount ? 1 : 0);
+      const sc = (payeeHit(o) ? 4 : 0) + (o.date === slipDay ? 2 : 0) + (parsed.amount != null && round2_(o.total - o.paidAmount) === parsed.amount ? 1 : 0);
       if (sc > best) { best = sc; ord = o; }
     });
     parsed.payeeOk = payeeHit(ord);
