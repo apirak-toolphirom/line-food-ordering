@@ -33,7 +33,7 @@ h2{font-size:16px;margin:18px 0 6px}
 .btn[disabled]{opacity:.5}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px dashed var(--line);text-align:left}th{font-size:12.5px;color:var(--mute);font-weight:600}td.n,th.n{text-align:right}
 textarea{width:100%;min-height:110px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
-input[type=password],input[type=date],input[type=time],input[type=text]{padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit}
+select,input[type=password],input[type=date],input[type=time],input[type=text]{padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit}
 .note{font-size:12.5px;color:var(--mute)}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .days{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.days label{border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:13.5px;background:var(--card)}
@@ -53,6 +53,7 @@ input[type=password],input[type=date],input[type=time],input[type=text]{padding:
 <div id="app" style="display:none">
 <div class="bar">
  <label class="sub">วันที่ <input type="date" id="dt"></label>
+ <label class="sub" id="evbox" style="display:none">กิจกรรม <select id="ev"><option value="">ทุกกิจกรรม</option></select></label>
  <button class="btn" id="refresh">รีเฟรช</button>
  <span class="note" id="upd"></span>
  <button class="btn" id="logout" style="margin-left:auto">ออกจากระบบ</button>
@@ -82,7 +83,10 @@ input[type=password],input[type=date],input[type=time],input[type=text]{padding:
 <div class="chips" id="chips"></div>
 <div id="list"></div>
 
-<h2>สรุปให้ร้าน (จำนวนจานแยกตามเมนู)</h2>
+<h2>ยอดเงินแยกตามร้าน</h2>
+<div class="card"><table id="shops"></table></div>
+
+<h2>สรุปให้ร้าน (จำนวนแยกตามเมนู)</h2>
 <div class="card"><table id="sum"></table></div>
 <button class="btn pri" data-act="shop">สร้างข้อความส่งร้าน</button>
 
@@ -95,7 +99,7 @@ input[type=password],input[type=date],input[type=time],input[type=text]{padding:
 <script>
 const API='PASTE_WEB_APP_URL_HERE';   // ← URL ของ Apps Script Web app (ลงท้าย /exec) — ที่เดียวที่ต้องแก้ในไฟล์นี้
 const ST={paid:['จ่ายครบ','var(--ok)'],unpaid:['ยังไม่จ่าย','var(--grey)'],pending:['รอตรวจ','var(--warn)'],short:['จ่ายไม่ครบ','#d9a400'],over:['ยอดเกิน','#d9a400'],dup:['สลิปซ้ำ','var(--bad)']};
-let KEY='',DATE='',orders=[],flt='all',timer=null,busyId=null,SET=null,selMode='OPEN';
+let KEY='',DATE='',EV='',EVENTS=[],orders=[],flt='all',timer=null,busyId=null,SET=null,selMode='OPEN';
 const DAYN=['จ','อ','พ','พฤ','ศ','ส','อา'];
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round(x*100)/100;
@@ -137,7 +141,8 @@ function drawModes(){
  $('schedbox').style.display=selMode==='AUTO'?'block':'none';
 }
 function drawMenuList(){
- $('menulist').innerHTML=SET.menu.map(m=>`<div class="mrow ${m.unavailable?'off':''}"><span>${esc(m.name)}</span><button class="btn" data-mid="${m.id}" data-un="${m.unavailable?1:0}">${m.unavailable?'คืนเป็นมีขาย':'ตั้งเป็นหมด'}</button></div>`).join('');
+ let last='';
+ $('menulist').innerHTML=SET.menu.map(m=>(m.shop!==last?`<div class="sub" style="margin-top:8px"><b>${esc(last=m.shop)}</b></div>`:'')+`<div class="mrow ${m.unavailable?'off':''}"><span>${esc(m.name)}</span><button class="btn" data-mid="${m.id}" data-un="${m.unavailable?1:0}">${m.unavailable?'คืนเป็นมีขาย':'ตั้งเป็นหมด'}</button></div>`).join('');
 }
 function drawSettings(){
  const s=SET.settings;selMode=s.mode;
@@ -155,14 +160,18 @@ async function applySettings(body,msgEl){
 // manual=true: แสดงข้อผิดพลาดบนหน้า login ได้
 async function refresh(manual){
   if(!API||API.indexOf('PASTE_')===0){showLogin('ยังไม่ได้ใส่ URL ของ API (ค่า API บรรทัดแรกของสคริปต์ในไฟล์นี้)');return false}
-  const r=await api('adminOrders',{date:DATE});
+  const r=await api('adminOrders',{date:DATE,eventId:EV});
   if(!r.ok){
     if(r.code==='auth'){store('adminKey',null);showLogin(manual?r.error:'');return false}
     $('msg').textContent=r.error||'โหลดข้อมูลไม่สำเร็จ';if($('app').style.display==='none')showLogin(r.error);return false;
   }
   $('msg').textContent='';
   DATE=r.date;$('dt').value=r.date;orders=r.orders;
-  if(r.shopName)$('shop').textContent='📋 สรุปการสั่งอาหาร — '+r.shopName;
+  if(JSON.stringify(r.events||[])!==JSON.stringify(EVENTS)){EVENTS=r.events||[];
+   $('ev').innerHTML='<option value="">ทุกกิจกรรม</option>'+EVENTS.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.place?' · '+esc(e.place):''}${e.open?'':' (ปิด)'}</option>`).join('');}
+  $('evbox').style.display=EVENTS.length?'':'none';$('ev').value=EV;
+  const evx=(r.events||[]).find(e=>e.id===EV);
+  $('shop').textContent='📋 สรุปการสั่งอาหาร'+(evx?' — '+evx.name+(evx.place?' · '+evx.place:''):(r.events&&r.events.length?' — ทุกกิจกรรม':(r.shopName?' — '+r.shopName:'')));
   $('testbar').style.display=r.mode==='PROD'?'none':'block';
   $('date').textContent='วันที่ '+new Date(r.date+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'})+(r.date===r.today?' (วันนี้)':'');
   $('upd').textContent='อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -185,13 +194,19 @@ function draw(){
  $('list').innerHTML=L.map(o=>{const t=tot(o),diff=r2(o.paidAmount-t);
   let extra=o.status==='short'?` · ขาด ${r2(-diff)} บ.`:o.status==='over'?` · เกิน ${diff} บ.`:'';
   const why=(o.status==='pending'||o.status==='dup'||o.status==='over')&&o.msg?`<div class="sub">${esc(o.msg)}</div>`:'';
-  return `<div class="card"><div class="row"><div><b>${esc(o.name)}</b> <span class="sub">${esc(o.orderId)}</span>
+  return `<div class="card"><div class="row"><div><b>${esc(o.name)}</b> <span class="sub">${esc(o.orderId)}${o.phone?' · '+esc(o.phone):''}</span>
+  ${shopsOf().length>1?`<div class="sub">🏪 ${esc(o.shop)}</div>`:''}
   <div class="sub">${o.items.map(i=>`${esc(itemName(i))}${itemOpt(i)?' ('+esc(itemOpt(i))+')':''} ×${i.qty}`).join(', ')}</div></div>
   <div style="text-align:right"><b>${t} บ.</b><br><span class="badge b-${o.status}">${(ST[o.status]||[o.status])[0]}</span></div></div>${why}
   <div class="row" style="margin-top:6px"><span class="sub">โอนมา ${o.paidAmount} บ.${extra}</span>${o.status==='paid'?'':`<button class="btn" data-confirm="${esc(o.orderId)}">ยืนยันรับเงิน</button>`}</div></div>`}).join('')||'<div class="sub">ไม่มีรายการ</div>';
- const m={};orders.forEach(o=>o.items.forEach(i=>{const k=itemName(i)+(itemOpt(i)?' ('+itemOpt(i)+')':'');m[k]=(m[k]||0)+i.qty}));
- $('sum').innerHTML='<tr><th>เมนู</th><th class="n">จาน</th></tr>'+Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>`<tr><td>${esc(e[0])}</td><td class="n">${e[1]}</td></tr>`).join('');
+ const SH=shopsOf();
+ $('shops').innerHTML='<tr><th>ร้าน</th><th class="n">ออเดอร์</th><th class="n">ยอด</th><th class="n">รับแล้ว</th><th class="n">ค้าง</th></tr>'+SH.map(sh=>{const L=orders.filter(o=>o.shop===sh),t=L.reduce((s,o)=>s+tot(o),0),p=L.filter(o=>o.status==='paid').reduce((s,o)=>s+tot(o),0);
+  return `<tr><td>${esc(sh)}</td><td class="n">${L.length}</td><td class="n">${t}</td><td class="n">${p}</td><td class="n">${t-p}</td></tr>`}).join('');
+ $('sum').innerHTML='<tr><th>เมนู</th><th class="n">จำนวน</th></tr>'+SH.map(sh=>{const m=tally(orders.filter(o=>o.shop===sh));
+  return (SH.length>1?`<tr><th colspan="2">${esc(sh)}</th></tr>`:'')+Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>`<tr><td>${esc(e[0])}</td><td class="n">${e[1]}</td></tr>`).join('')}).join('');
 }
+function shopsOf(){return [...new Set(orders.map(o=>o.shop||''))]}
+function tally(L){const m={};L.forEach(o=>o.items.forEach(i=>{const k=itemName(i)+(itemOpt(i)?' ('+itemOpt(i)+')':'');m[k]=(m[k]||0)+i.qty}));return m}
 
 async function confirmPay(id){
  const o=orders.find(x=>x.orderId===id);if(!o||busyId)return;
@@ -207,9 +222,11 @@ function dunText(){
  const n=orders.filter(o=>o.status==='unpaid'||o.status==='short');
  if(!n.length){show('ทุกคนชำระแล้ว 🎉');return}
  show('📢 เตือนค้างชำระค่าข้าว\n'+n.map(o=>`• ${o.name} ${r2(tot(o)-o.paidAmount)} บาท`).join('\n')+'\nโอนแล้วส่งสลิปในกลุ่มได้เลยครับ 🙏')}
-function shopText(){const m={};orders.forEach(o=>o.items.forEach(i=>{const k=itemName(i)+(itemOpt(i)?' ('+itemOpt(i)+')':'');m[k]=(m[k]||0)+i.qty}));
+function shopText(){
  if(!orders.length){show('ยังไม่มีออเดอร์');return}
- show('รายการสั่งวันนี้ รวม '+orders.reduce((s,o)=>s+dishes(o),0)+' จาน\n'+Object.entries(m).map(e=>`${e[0]} ${e[1]} จาน`).join('\n'))}
+ const ev=EVENTS.find(e=>e.id===EV);
+ show((ev?`📍 ${ev.name}${ev.place?' · '+ev.place:''}\n`:'')+shopsOf().map(sh=>{const L=orders.filter(o=>o.shop===sh),m=tally(L);
+  return `🏪 ${sh} — ${L.reduce((s,o)=>s+dishes(o),0)} รายการ\n`+Object.entries(m).map(e=>`${e[0]} ${e[1]}`).join('\n')}).join('\n\n'))}
 
 document.addEventListener('click',async e=>{
  const t=e.target.closest('button');if(!t)return;
@@ -228,6 +245,8 @@ $('saveset').onclick=()=>applySettings({mode:selMode,openTime:$('ot').value,clos
 $('loginbtn').onclick=enter;$('key').onkeydown=e=>{if(e.key==='Enter')enter()};
 $('refresh').onclick=()=>refresh();$('logout').onclick=logout;
 $('dt').onchange=()=>{DATE=$('dt').value;refresh()};
+$('ev').onchange=()=>{EV=$('ev').value;store('adminEv',EV);refresh()};
+EV=load_('adminEv');
 KEY=load_('adminKey');
 if(KEY)refresh(); else showLogin('');
 </script></body></html>

@@ -21,11 +21,18 @@ function fail_(msg, code) { throw new UserError(msg, code); }
 // ---------------------------------------------------------------
 // โครงสร้างชีต
 // ---------------------------------------------------------------
+// คอลัมน์ใหม่ต่อท้ายเสมอ (setup เติมหัวคอลัมน์ที่ขาดให้ชีตเดิม ตำแหน่งจึงตรงกับลำดับนี้)
 const SCHEMA = {
   Config:   { cols: ['key', 'value', 'คำอธิบาย'], num: [] },
-  Menu:     { cols: ['id', 'หมวด', 'ชื่อเมนู', 'ราคาธรรมดา', 'ราคาพิเศษ', 'ราคาเดียว', 'ตัวเลือกเนื้อ', 'รูป(ชื่อ/URL)', 'หยุดขาย'], num: ['id', 'ราคาธรรมดา', 'ราคาพิเศษ', 'ราคาเดียว'] },
-  Orders:   { cols: ['orderId', 'date', 'createdAt', 'userId', 'name', 'items', 'total', 'status', 'paidAmount', 'reqId', 'updatedAt', 'lastMsg'], num: ['total', 'paidAmount'] },
-  Payments: { cols: ['time', 'messageId', 'userId', 'orderId', 'amount', 'ref', 'slipTime', 'payeeOk', 'status', 'msg', 'consumed'], num: ['amount'] }
+  Menu:     { cols: ['id', 'หมวด', 'ชื่อเมนู', 'ราคาธรรมดา', 'ราคาพิเศษ', 'ราคาเดียว', 'ตัวเลือกเนื้อ', 'รูป(ชื่อ/URL)', 'หยุดขาย',
+                     'ร้าน', 'ตัวเลือกราคา', 'ไม่มีไข่'], num: ['id', 'ราคาธรรมดา', 'ราคาพิเศษ', 'ราคาเดียว'] },
+  Orders:   { cols: ['orderId', 'date', 'createdAt', 'userId', 'name', 'items', 'total', 'status', 'paidAmount', 'reqId', 'updatedAt', 'lastMsg',
+                     'eventId', 'shop', 'phone'], num: ['total', 'paidAmount'] },
+  Payments: { cols: ['time', 'messageId', 'userId', 'orderId', 'amount', 'ref', 'slipTime', 'payeeOk', 'status', 'msg', 'consumed'], num: ['amount'] },
+  // ร้าน: แต่ละร้านรับเงินเข้าพร้อมเพย์ของตัวเอง (ร้านที่ไม่มีในชีตนี้ใช้ PROMPTPAY_ID ในหน้า Config)
+  Shops:    { cols: ['ร้าน', 'PROMPTPAY_ID', 'PAYEE_LAST4', 'ชื่อบัญชี', 'หมายเหตุ'], num: [] },
+  // กิจกรรม: แต่ละงานอบรมมีสถานที่ ร้าน (คั่นด้วย |) และกลุ่มไลน์ของตัวเอง — ไม่มีแถวเลย = ใช้แบบเดิม (ร้านเดียว)
+  Events:   { cols: ['eventId', 'ชื่อกิจกรรม', 'สถานที่', 'วันที่', 'ร้าน', 'GROUP_ID', 'เปิดใช้', 'หมายเหตุ'], num: [] }
 };
 
 const CFG_DEFAULTS = [
@@ -35,7 +42,7 @@ const CFG_DEFAULTS = [
   ['LOGIN_CHANNEL_ID', '', 'Channel ID ของ LINE Login channel (ใช้ตรวจโทเค็น ต้องใส่เมื่อ MODE=PROD)'],
   ['PROMPTPAY_ID', '', 'เบอร์พร้อมเพย์ / เลขบัตรประชาชน ของร้าน (ใช้สร้าง QR)'],
   ['PAYEE_LAST4', '', 'เลขท้าย 4 ตัวฝั่งผู้รับที่ขึ้นบนสลิป (ว่าง = ใช้ 4 ตัวท้ายของ PROMPTPAY_ID)'],
-  ['SHOP_NAME', 'ร้านข้าวผัด', 'ชื่อร้านที่แสดงบนหน้าสั่งอาหาร'],
+  ['SHOP_NAME', 'ร้านข้าวผัด', 'ชื่อร้านหลัก (เมนูที่ช่อง "ร้าน" ว่าง ถือเป็นของร้านนี้)'],
   ['EGG_FRIED', '10', 'ราคาเพิ่มไข่ดาว (บาท)'],
   ['EGG_OMELET', '15', 'ราคาเพิ่มไข่เจียว (บาท)'],
   ['MAX_SLIP_AGE_HOURS', '36', 'สลิปเก่ากว่านี้ (ชั่วโมง) ให้รอแอดมินตรวจ'],
@@ -67,6 +74,74 @@ const MENU_SEED = [
   [18, "ข้าวผัด / ข้าวจานเดียว", "ข้าวผัดพริกแกงหมูกรอบ / ข้าวผัดพริกเผา", 50, 60, "", "พริกแกงหมูกรอบ|พริกเผา", "friedrice_egg", ""],
   [19, "ข้าวผัด / ข้าวจานเดียว", "ข้าวไข่เจียวหมูสับ", 50, 60, "", "", "", ""],
   [20, "ข้าวผัด / ข้าวจานเดียว", "ข้าวคลุกกะปิ", 50, 60, "", "", "", ""]
+];
+
+// เมนูร้านชุดอบรม (ตรงกับ data/menu-ร้านอบรม.csv) — เติมด้วย addTrainingShops()
+// [id, หมวด, ชื่อ, ธรรมดา, พิเศษ, ราคาเดียว, ตัวเลือก(คั่น |), รูป, หยุดขาย, ร้าน, ตัวเลือกราคา(ชื่อ:ราคา|…), ไม่มีไข่]
+const TRAINING_MENU_SEED = [
+  [101, "ขนมปังปิ้ง", "ขนมปังปิ้งเนยนม", "", "", 20, "", "img/t0.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
+  [102, "ขนมปังปิ้ง", "ขนมปังปิ้งเนยน้ำตาล", "", "", 20, "", "img/t1.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
+  [103, "ขนมปังปิ้ง", "ขนมปังปิ้งเนยช็อคโกแลต", "", "", 25, "", "img/t2.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
+  [104, "ขนมปังปิ้ง", "ขนมปังปิ้งนมคาราเมล", "", "", 25, "", "img/t3.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
+  [105, "ขนมปังปิ้ง", "ขนมปังปิ้งกล้วยหอมช็อกโกแลต", "", "", 39, "", "img/t4.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
+  [106, "ขนมปังปิ้ง", "ขนมปังปิ้งนูเทลล่า", "", "", 39, "", "img/t5.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
+  [107, "ขนมปังปิ้ง", "ขนมปังปิ้งวิปครีม", "", "", 39, "", "img/t6.jpg", "", "ร้านขนมปังปิ้ง", "", "TRUE"],
+  [201, "ข้าวจานเดียว", "ข้าวพะแนงหมู", "", "", 60, "", "img/r0.jpg", "", "ร้านข้าวจานเดียว", "", ""],
+  [202, "ข้าวจานเดียว", "ข้าวมันไก่", "", "", 60, "", "img/r1.jpg", "", "ร้านข้าวจานเดียว", "", ""],
+  [203, "ข้าวจานเดียว", "ข้าวผัดหมู", "", "", 50, "", "img/r2.jpg", "", "ร้านข้าวจานเดียว", "", ""],
+  [204, "ข้าวจานเดียว", "ข้าวกะเพราหมูสับ", "", "", 50, "", "img/r3.jpg", "", "ร้านข้าวจานเดียว", "", ""],
+  [205, "ข้าวจานเดียว", "ข้าวไข่เจียวหมูสับ", "", "", 50, "", "img/r4.jpg", "", "ร้านข้าวจานเดียว", "", ""],
+  [301, "Americano", "อเมริกาโน่", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/am0.jpg", "", "168 Prosper café", "ร้อน:30|เย็น:40", "TRUE"],
+  [302, "Americano", "อเมริกาโน่มะพร้าว", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/am1.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [303, "Americano", "อเมริกาโน่น้ำผึ้ง", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/am2.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [304, "Americano", "อเมริกาโน่น้ำผึ้งมะนาว", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/am3.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [305, "Americano", "อเมริกาโน่น้ำผึ้งมะนาวโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/am4.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [306, "Americano", "อเมริกาโน่ส้ม", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/am5.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [307, "กาแฟ", "เอสเปรสโซ่", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/co0.jpg", "", "168 Prosper café", "ร้อน:30|เย็น:40|ปั่น:50", "TRUE"],
+  [308, "กาแฟ", "คาปูชิโน่", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/co1.jpg", "", "168 Prosper café", "ร้อน:30|เย็น:40|ปั่น:50", "TRUE"],
+  [309, "กาแฟ", "ลาเต้", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/co2.jpg", "", "168 Prosper café", "ร้อน:30|เย็น:40|ปั่น:50", "TRUE"],
+  [310, "กาแฟ", "มอคค่า", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/co3.jpg", "", "168 Prosper café", "ร้อน:40|เย็น:50|ปั่น:60", "TRUE"],
+  [311, "กาแฟ", "คาราเมลมัคคิอาโต้", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/co4.jpg", "", "168 Prosper café", "ร้อน:40|เย็น:50|ปั่น:60", "TRUE"],
+  [312, "มัทฉะ", "เพียวมัทฉะ", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/ma0.jpg", "", "168 Prosper café", "เย็น:60|ปั่น:70", "TRUE"],
+  [313, "มัทฉะ", "มัทฉะนูเทลล่า", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/ma1.jpg", "", "168 Prosper café", "เย็น:70", "TRUE"],
+  [314, "มัทฉะ", "มัทฉะลาเต้", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/ma2.jpg", "", "168 Prosper café", "เย็น:60|ปั่น:70", "TRUE"],
+  [315, "มัทฉะ", "มัทฉะมะพร้าว", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/ma3.jpg", "", "168 Prosper café", "เย็น:70", "TRUE"],
+  [316, "มัทฉะ", "มัทฉะน้ำผึ้งมะนาว", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/ma4.jpg", "", "168 Prosper café", "เย็น:70", "TRUE"],
+  [317, "มัทฉะ", "มัทฉะสตรอเบอร์รี่", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/ma5.jpg", "", "168 Prosper café", "เย็น:70", "TRUE"],
+  [318, "ชา", "ชาไทย", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te0.jpg", "", "168 Prosper café", "เย็น:40|ปั่น:50", "TRUE"],
+  [319, "ชา", "ชาไทยชีส", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te1.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [320, "ชา", "ชาไทยมะพร้าว", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te2.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [321, "ชา", "ชาเขียวนมสด", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te3.jpg", "", "168 Prosper café", "ร้อน:30|เย็น:40|ปั่น:50", "TRUE"],
+  [322, "ชา", "ชาเขียวนมสดสตรอเบอร์รี่", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te4.jpg", "", "168 Prosper café", "เย็น:40", "TRUE"],
+  [323, "ชา", "ชานมไต้หวัน", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te5.jpg", "", "168 Prosper café", "เย็น:30|ปั่น:40", "TRUE"],
+  [324, "ชา", "ชาเขียวมะนาว", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te6.jpg", "", "168 Prosper café", "เย็น:40", "TRUE"],
+  [325, "ชา", "ชาเขียวน้ำผึ้งมะนาว", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te7.jpg", "", "168 Prosper café", "เย็น:40", "TRUE"],
+  [326, "ชา", "ชามะลิ", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te8.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [327, "ชา", "ชาพีช", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/te9.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [328, "นม / โกโก้", "นมสด", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi0.jpg", "", "168 Prosper café", "ร้อน:40|เย็น:50|ปั่น:60", "TRUE"],
+  [329, "นม / โกโก้", "นมสดคาราเมล", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi1.jpg", "", "168 Prosper café", "ร้อน:40|เย็น:50|ปั่น:60", "TRUE"],
+  [330, "นม / โกโก้", "นมชมพู", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi2.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [331, "นม / โกโก้", "ช็อคโกแลต", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi3.jpg", "", "168 Prosper café", "ร้อน:30|เย็น:40|ปั่น:50", "TRUE"],
+  [332, "นม / โกโก้", "โกโก้", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi4.jpg", "", "168 Prosper café", "ร้อน:30|เย็น:40|ปั่น:50", "TRUE"],
+  [333, "นม / โกโก้", "ดาร์กโกโก้", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi5.jpg", "", "168 Prosper café", "ร้อน:40|เย็น:50|ปั่น:60", "TRUE"],
+  [334, "นม / โกโก้", "โกโก้มิ้นท์", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi6.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [335, "นม / โกโก้", "โกโก้สตรอเบอร์รี่", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi7.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [336, "นม / โกโก้", "โกโก้นูเทลล่า", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi8.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [337, "นม / โกโก้", "โกโก้นมชมพู", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/mi9.jpg", "", "168 Prosper café", "เย็น:50", "TRUE"],
+  [338, "โซดา", "ยูสุโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so0.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [339, "โซดา", "องุ่นโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so1.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [340, "โซดา", "ราสเบอร์รี่โซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so2.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [341, "โซดา", "เลม่อนโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so3.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [342, "โซดา", "บลูฮาวายโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so4.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [343, "โซดา", "สตรอเบอร์รี่โซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so5.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [344, "โซดา", "แดงโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so6.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [345, "โซดา", "แดงมะนาวโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so7.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [346, "โซดา", "บลูเบอร์รี่โซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so8.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [347, "โซดา", "น้ำผึ้งมะนาวโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so9.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [348, "โซดา", "ลิ้นจี่โซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so10.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [349, "โซดา", "พีชโซดา", "", "", "", "หวานปกติ|หวานน้อย|ไม่หวาน", "img/so11.jpg", "", "168 Prosper café", "เย็น:30", "TRUE"],
+  [350, "น้ำดื่ม", "น้ำเปล่า", "", "", 10, "", "", "", "168 Prosper café", "", "TRUE"],
+  [351, "น้ำดื่ม", "เป๊ปซี่กระป๋อง", "", "", 15, "", "", "", "168 Prosper café", "", "TRUE"]
 ];
 
 // ---------------------------------------------------------------
@@ -130,12 +205,69 @@ function cfg_() {
   return o;
 }
 function isProd_() { return String(cfg_().MODE || 'TEST').toUpperCase() === 'PROD'; }
-function payeeLast4_() {
-  const c = cfg_();
-  const v = String(c.PAYEE_LAST4 || '').trim();
+function last4Of_(last4, pp) {
+  const v = String(last4 || '').trim();
   if (v) return v;
-  const p = String(c.PROMPTPAY_ID || '').replace(/\D/g, '');
+  const p = String(pp || '').replace(/\D/g, '');
   return p.length >= 4 ? p.slice(-4) : '';
+}
+function payeeLast4_() { const c = cfg_(); return last4Of_(c.PAYEE_LAST4, c.PROMPTPAY_ID); }
+
+// ---------------------------------------------------------------
+// ร้าน + กิจกรรม
+// ---------------------------------------------------------------
+function hasSheet_(name) { return !!ss_().getSheetByName(name); }
+function defaultShop_() { return String(cfg_().SHOP_NAME || '').trim() || 'ร้านหลัก'; }
+function splitBar_(v) { return String(v == null ? '' : v).split('|').map(function (x) { return x.trim(); }).filter(Boolean); }
+
+// ข้อมูลรับเงินของร้าน — ร้านที่ไม่ได้ลงในชีต Shops ใช้ค่าในหน้า Config
+let _shops = null;
+function shopInfo_(name) {
+  if (!_shops) {
+    _shops = {};
+    if (hasSheet_('Shops')) readTable_('Shops').forEach(function (r) {
+      const n = String(r['ร้าน'] || '').trim();
+      if (n) _shops[n] = { promptpay: String(r.PROMPTPAY_ID || '').trim(), last4: String(r.PAYEE_LAST4 || '').trim(), account: String(r['ชื่อบัญชี'] || '').trim() };
+    });
+  }
+  const c = cfg_(), s = _shops[name];
+  if (s) return { name: name, promptpay: s.promptpay, last4: last4Of_(s.last4, s.promptpay), account: s.account };  // ลงชีตไว้แล้ว: ไม่ใช้ค่ากลาง กันเงินเข้าผิดบัญชี
+  const pp = String(c.PROMPTPAY_ID || '').trim();
+  return { name: name, promptpay: pp, last4: last4Of_(c.PAYEE_LAST4, pp), account: '' };
+}
+
+function loadEvents_() {
+  if (!hasSheet_('Events')) return [];
+  return readTable_('Events').filter(function (r) { return String(r.eventId || '').trim(); }).map(function (r) {
+    return { id: String(r.eventId).trim(), name: String(r['ชื่อกิจกรรม'] || ''), place: String(r['สถานที่'] || ''), date: String(r['วันที่'] || ''),
+             shops: splitBar_(r['ร้าน']), groupId: String(r.GROUP_ID || '').trim(), open: isTrue_(r['เปิดใช้']) };
+  });
+}
+function pubEvent_(e) { return e ? { id: e.id, name: e.name, place: e.place, date: e.date, shops: e.shops, open: e.open } : null; }
+
+// เลือกกิจกรรมของคำขอ: ไม่มีชีต/แถว Events = แบบเดิม (คืน null) · ไม่ระบุ id แต่เปิดอยู่งานเดียว = ใช้งานนั้น
+function eventFor_(id, events) {
+  events = events || loadEvents_();
+  if (!events.length) return null;
+  id = String(id || '').trim();
+  if (id) {
+    const e = events.filter(function (x) { return x.id === id; })[0];
+    if (!e) fail_('ไม่พบกิจกรรม ' + id, 'event');
+    return e;
+  }
+  const open = events.filter(function (x) { return x.open; });
+  if (open.length === 1) return open[0];
+  fail_(open.length ? 'กรุณาเลือกกิจกรรม' : 'ยังไม่มีกิจกรรมที่เปิดรับออเดอร์', 'event');
+}
+function groupOf_(eventId, events) {
+  const e = events.filter(function (x) { return x.id === String(eventId || ''); })[0];
+  return (e && e.groupId) || String(cfg_().GROUP_ID || '');
+}
+function menuFor_(ev) {
+  const all = loadMenu_(), def = defaultShop_();
+  if (!ev) return all.filter(function (m) { return m.shop === def; });   // แบบเดิม: เฉพาะร้านหลัก
+  if (!ev.shops.length) return all;
+  return all.filter(function (m) { return ev.shops.indexOf(m.shop) >= 0; });
 }
 
 // ---------------------------------------------------------------
@@ -188,6 +320,12 @@ function setup() {
     if (s.getLastRow() === 0) {
       s.getRange(1, 1, 1, def.cols.length).setValues([def.cols]).setFontWeight('bold');
       s.setFrozenRows(1);
+    } else {
+      // ชีตจากเวอร์ชันก่อน: เติมหัวคอลัมน์ใหม่ที่ยังไม่มี (ต่อท้าย ไม่ย้ายของเดิม)
+      const head = s.getRange(1, 1, 1, Math.max(s.getLastColumn(), 1)).getValues()[0].map(String);
+      def.cols.forEach(function (c, j) {
+        if (head.indexOf(c) < 0 && !head[j]) { s.getRange(1, j + 1).setValue(c).setFontWeight('bold'); head[j] = c; }
+      });
     }
     // คอลัมน์ที่ไม่ใช่ตัวเลข = ข้อความล้วน กัน Sheets แปลงเลขอ้างอิง/เบอร์ (0 นำหน้า) เป็นตัวเลข
     const rows = Math.max(s.getMaxRows() - 1, 1);
@@ -217,6 +355,26 @@ function setup() {
   Logger.log('setup เสร็จแล้ว — ถัดไป: ตั้ง LINE_CHANNEL_TOKEN และ IAPP_API_KEY ใน Project Settings > Script properties แล้วกรอกหน้า Config');
 }
 
+// เติมเมนู 3 ร้านชุดอบรม (ขนมปังปิ้ง / ข้าวจานเดียว / 168 Prosper café) + แถวร้านในชีต Shops + ตัวอย่างกิจกรรม (ปิดไว้)
+// รันซ้ำได้: ข้าม id เมนู/ร้าน/กิจกรรมที่มีอยู่แล้ว
+function addTrainingShops() {
+  setup();
+  const have = {};
+  readTable_('Menu').forEach(function (r) { have[Number(r['id'])] = true; });
+  const rows = TRAINING_MENU_SEED.filter(function (r) { return !have[r[0]]; });
+  if (rows.length) sh_('Menu').getRange(sh_('Menu').getLastRow() + 1, 1, rows.length, SCHEMA.Menu.cols.length).setValues(rows);
+
+  const shops = TRAINING_MENU_SEED.map(function (r) { return r[9]; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+  const known = readTable_('Shops').map(function (r) { return String(r['ร้าน']); });
+  shops.forEach(function (n) { if (known.indexOf(n) < 0) appendRow_('Shops', { 'ร้าน': n, 'หมายเหตุ': 'ใส่ PROMPTPAY_ID ของร้านนี้' }); });
+
+  if (!readTable_('Events').some(function (r) { return String(r.eventId) === 'EV1'; }))
+    appendRow_('Events', { eventId: 'EV1', 'ชื่อกิจกรรม': 'อบรมตัวอย่าง', 'สถานที่': 'ใส่สถานที่', 'วันที่': '', 'ร้าน': shops.join('|'),
+                           GROUP_ID: '', 'เปิดใช้': '', 'หมายเหตุ': 'ตั้ง เปิดใช้ = TRUE เมื่อพร้อม' });
+  _shops = null;
+  Logger.log('เพิ่มเมนู ' + rows.length + ' รายการ · ร้าน: ' + shops.join(', ') + ' — กรอก PROMPTPAY_ID ในชีต Shops และแก้ชีต Events');
+}
+
 // สร้างรหัสลับสำหรับ webhook และแอดมิน (ถ้ายังไม่มี) — ดู/แก้ค่าได้ที่ Script properties
 function initSecrets() {
   const p = props_();
@@ -240,8 +398,8 @@ function showWebhookUrl() {
 // Entry points
 // ---------------------------------------------------------------
 function doGet(e) {
-  const a = (e && e.parameter && e.parameter.action) || '';
-  if (a === 'menu') return api_({ action: 'menu' });
+  const prm = (e && e.parameter) || {}, a = prm.action || '';
+  if (a === 'menu') return api_({ action: 'menu', eventId: prm.event || '' });
   return json_({ ok: true, service: 'line-food-order' });
 }
 
@@ -260,7 +418,7 @@ function doPost(e) {
 function api_(b) {
   try {
     switch (b.action) {
-      case 'menu':         return json_(getMenu_());
+      case 'menu':         return json_(getMenu_(b));
       case 'submitOrder':  return json_(submitOrder_(b));
       case 'orderStatus':  return json_(orderStatus_(b));
       case 'adminOrders':  return json_(adminOrders_(b));
@@ -289,24 +447,42 @@ function loadMenu_() {
     if (one != null) m.single = one;
     const ch = String(r['ตัวเลือกเนื้อ'] || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
     if (ch.length) m.choices = ch;
-    if (r['รูป(ชื่อ/URL)'] !== '') m.img = String(r['รูป(ชื่อ/URL)']).trim();
+    if (r['รูป(ชื่อ/URL)'] !== '' && r['รูป(ชื่อ/URL)'] != null) m.img = String(r['รูป(ชื่อ/URL)']).trim();
     if (isTrue_(r['หยุดขาย'])) m.unavailable = true;
+    m.shop = String(r['ร้าน'] || '').trim() || defaultShop_();
+    // ตัวเลือกราคา เช่น "ร้อน:30|เย็น:40|ปั่น:50" — ใช้แทนธรรมดา/พิเศษ/ราคาเดียว
+    const opts = splitBar_(r['ตัวเลือกราคา']).map(function (x) {
+      const k = x.lastIndexOf(':');
+      return k > 0 ? { name: x.slice(0, k).trim(), price: num_(x.slice(k + 1)) } : null;
+    }).filter(function (o) { return o && o.name && o.price != null; });
+    if (opts.length) m.opts = opts;
+    if (isTrue_(r['ไม่มีไข่'])) m.noEgg = true;
     return m;
   });
 }
 
-function getMenu_() {
-  const c = cfg_();
-  return {
-    ok: true,
-    mode: String(c.MODE || 'TEST').toUpperCase(),
-    shopName: String(c.SHOP_NAME || ''),
-    liffId: String(c.LIFF_ID || ''),
-    promptpay: String(c.PROMPTPAY_ID || ''),
+function getMenu_(b) {
+  const c = cfg_(), events = loadEvents_();
+  const base = { ok: true, mode: String(c.MODE || 'TEST').toUpperCase(), shopName: String(c.SHOP_NAME || ''), liffId: String(c.LIFF_ID || '') };
+  let ev;
+  try { ev = eventFor_(b && b.eventId, events); }
+  catch (err) {
+    if (!(err instanceof UserError)) throw err;
+    // มีหลายกิจกรรมเปิดอยู่ / id ผิด → ให้ผู้สั่งเลือกเอง
+    return Object.assign(base, { chooseEvent: true, error: err.message,
+      events: events.filter(function (x) { return x.open; }).map(pubEvent_) });
+  }
+  const menu = menuFor_(ev);
+  const names = ev && ev.shops.length ? ev.shops : menu.map(function (m) { return m.shop; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+  const st = orderingState_();
+  return Object.assign(base, {
+    event: pubEvent_(ev),
+    shops: names.map(function (n) { const s = shopInfo_(n); return { name: n, promptpay: s.promptpay, account: s.account }; }),
+    promptpay: shopInfo_(defaultShop_()).promptpay,                     // หน้าเว็บรุ่นเก่า
     egg: { fried: Number(c.EGG_FRIED) || 0, omelet: Number(c.EGG_OMELET) || 0 },
-    ordering: orderingState_(),
-    menu: loadMenu_()
-  };
+    ordering: ev && !ev.open && st.open ? { open: false, mode: st.mode, message: 'กิจกรรมนี้ปิดรับออเดอร์แล้ว' } : st,
+    menu: menu
+  });
 }
 
 // คิดราคาฝั่งเซิร์ฟเวอร์เสมอ — ไม่เชื่อราคาที่หน้าเว็บส่งมา
@@ -317,7 +493,12 @@ function priceLine_(byId, c, l) {
   const qty = Math.floor(Number(l.qty));
   if (!(qty >= 1 && qty <= 50)) fail_('จำนวนไม่ถูกต้อง');
   let base, size = '';
-  if (m.single != null) { base = m.single; }
+  if (m.opts) {
+    const o = m.opts.filter(function (x) { return x.name === String(l.opt || m.opts[0].name); })[0];
+    if (!o) fail_('ตัวเลือกของ "' + m.name + '" ไม่ถูกต้อง');
+    base = o.price; size = o.name;
+  }
+  else if (m.single != null) { base = m.single; }
   else if (l.size === 'special') { base = m.special; size = 'พิเศษ'; }
   else { base = m.normal; size = 'ธรรมดา'; }
   if (base == null) fail_('เมนู "' + m.name + '" ยังไม่มีราคาขนาดนี้');
@@ -328,9 +509,9 @@ function priceLine_(byId, c, l) {
   }
   let unit = base;
   const extras = [];
-  if (l.fried) { unit += Number(c.EGG_FRIED) || 0; extras.push('ไข่ดาว'); }
-  if (l.omelet) { unit += Number(c.EGG_OMELET) || 0; extras.push('ไข่เจียว'); }
-  return { id: m.id, name: m.name, choice: choice, size: size, extras: extras, note: String(l.note || '').slice(0, 80), unit: unit, qty: qty };
+  if (l.fried && !m.noEgg) { unit += Number(c.EGG_FRIED) || 0; extras.push('ไข่ดาว'); }
+  if (l.omelet && !m.noEgg) { unit += Number(c.EGG_OMELET) || 0; extras.push('ไข่เจียว'); }
+  return { id: m.id, name: m.name, shop: m.shop, choice: choice, size: size, extras: extras, note: String(l.note || '').slice(0, 80), unit: unit, qty: qty };
 }
 
 // ---------------------------------------------------------------
@@ -374,11 +555,14 @@ function ordFromRow_(r) {
     row: r._row, orderId: String(r.orderId), date: String(r.date), createdAt: String(r.createdAt),
     userId: String(r.userId), name: String(r.name), items: items,
     total: Number(r.total) || 0, status: String(r.status || 'unpaid'), paidAmount: Number(r.paidAmount) || 0,
-    reqId: String(r.reqId || ''), updatedAt: String(r.updatedAt || ''), lastMsg: String(r.lastMsg || '')
+    reqId: String(r.reqId || ''), updatedAt: String(r.updatedAt || ''), lastMsg: String(r.lastMsg || ''),
+    eventId: String(r.eventId || ''), shop: String(r.shop || '') || defaultShop_(), phone: String(r.phone || '')
   };
 }
 function pubOrder_(o) {
-  return { orderId: o.orderId, name: o.name, items: o.items, total: o.total, status: o.status, paidAmount: o.paidAmount, msg: o.lastMsg, createdAt: o.createdAt };
+  const s = shopInfo_(o.shop);
+  return { orderId: o.orderId, name: o.name, items: o.items, total: o.total, status: o.status, paidAmount: o.paidAmount, msg: o.lastMsg, createdAt: o.createdAt,
+           eventId: o.eventId, shop: o.shop, phone: o.phone, promptpay: s.promptpay, account: s.account };
 }
 function newOrderId_(orders) {
   const pre = (isProd_() ? 'O' : 'T') + fmt_(new Date(), 'yyMMdd') + '-';
@@ -393,15 +577,25 @@ function submitOrder_(b) {
   const c = cfg_();
   const st = orderingState_();
   if (!st.open) fail_(st.message, 'closed');
+  const events = loadEvents_();
+  const ev = eventFor_(b.eventId, events);
+  if (ev && !ev.open) fail_('กิจกรรมนี้ปิดรับออเดอร์แล้ว', 'closed');
   const user = identify_(b);
-  if (b.groupId && c.GROUP_ID && String(b.groupId) !== String(c.GROUP_ID)) fail_('ออเดอร์นี้ส่งมาจากกลุ่มอื่น');
+  const group = ev ? (ev.groupId || String(c.GROUP_ID || '')) : String(c.GROUP_ID || '');
+  if (b.groupId && group && String(b.groupId) !== group) fail_('ออเดอร์นี้ส่งมาจากกลุ่มอื่น');
+  const phone = String(b.phone || '').replace(/\D/g, '');
+  if (!/^0\d{8,9}$/.test(phone)) fail_('กรุณากรอกเบอร์โทรให้ถูกต้อง');
   const lines = Array.isArray(b.items) ? b.items : [];
-  if (!lines.length || lines.length > 20) fail_('ตะกร้าว่างหรือมีรายการมากเกินไป');
+  if (!lines.length || lines.length > 30) fail_('ตะกร้าว่างหรือมีรายการมากเกินไป');
 
   const byId = {};
-  loadMenu_().forEach(function (m) { byId[m.id] = m; });
+  menuFor_(ev).forEach(function (m) { byId[m.id] = m; });
   const items = lines.map(function (l) { return priceLine_(byId, c, l); });
-  const total = items.reduce(function (s, l) { return s + l.unit * l.qty; }, 0);
+
+  // แยกเป็นออเดอร์ละร้าน — แต่ละร้านรับเงินเข้าพร้อมเพย์ของตัวเอง
+  const byShop = {}, shopOrder = [];
+  items.forEach(function (l) { if (!byShop[l.shop]) { byShop[l.shop] = []; shopOrder.push(l.shop); } byShop[l.shop].push(l); });
+  shopOrder.forEach(function (n) { if (!shopInfo_(n).promptpay) fail_('ร้าน "' + n + '" ยังไม่ได้ตั้งเลขพร้อมเพย์ แจ้งแอดมินก่อนครับ'); });
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -409,22 +603,30 @@ function submitOrder_(b) {
     const orders = readTable_('Orders').map(ordFromRow_);
     const reqId = String(b.reqId || '').slice(0, 40);
     if (reqId) {                                // กดซ้ำ/ส่งซ้ำ → คืนออเดอร์เดิม
-      const dup = orders.filter(function (o) { return o.reqId === reqId && o.userId === user.userId; })[0];
-      if (dup) return { ok: true, order: pubOrder_(dup), duplicate: true };
+      const dup = orders.filter(function (o) { return (o.reqId === reqId || o.reqId.indexOf(reqId + '#') === 0) && o.userId === user.userId; });
+      if (dup.length) return { ok: true, order: pubOrder_(dup[0]), orders: dup.map(pubOrder_), duplicate: true };
     }
-    const t = nowStr_();
-    const o = { orderId: newOrderId_(orders), date: today_(), createdAt: t, userId: user.userId, name: user.name,
-                items: JSON.stringify(items), total: total, status: 'unpaid', paidAmount: 0, reqId: reqId, updatedAt: t, lastMsg: '' };
-    appendRow_('Orders', o);
-    return { ok: true, order: pubOrder_(ordFromRow_(Object.assign({ _row: 0 }, o))) };
+    const t = nowStr_(), out = [];
+    shopOrder.forEach(function (n, k) {
+      const its = byShop[n];
+      const o = { orderId: newOrderId_(orders), date: today_(), createdAt: t, userId: user.userId, name: user.name,
+                  items: JSON.stringify(its), total: its.reduce(function (sum, l) { return sum + l.unit * l.qty; }, 0),
+                  status: 'unpaid', paidAmount: 0, reqId: reqId ? (shopOrder.length > 1 ? reqId + '#' + k : reqId) : '',
+                  updatedAt: t, lastMsg: '', eventId: ev ? ev.id : '', shop: n, phone: phone };
+      appendRow_('Orders', o);
+      const po = ordFromRow_(Object.assign({ _row: 0 }, o));
+      orders.push(po); out.push(pubOrder_(po));
+    });
+    return { ok: true, order: out[0], orders: out };
   } finally { lock.releaseLock(); }
 }
 
 function orderStatus_(b) {
   const user = identify_(b);
-  const o = readTable_('Orders').map(ordFromRow_).filter(function (x) { return x.orderId === String(b.orderId); })[0];
-  if (!o || o.userId !== user.userId) fail_('ไม่พบออเดอร์');
-  return { ok: true, order: pubOrder_(o) };
+  const ids = (Array.isArray(b.orderIds) ? b.orderIds : [b.orderId]).map(String).slice(0, 10);
+  const mine = readTable_('Orders').map(ordFromRow_).filter(function (x) { return ids.indexOf(x.orderId) >= 0 && x.userId === user.userId; });
+  if (!mine.length) fail_('ไม่พบออเดอร์');
+  return { ok: true, order: pubOrder_(mine[0]), orders: mine.map(pubOrder_) };
 }
 
 // ---------------------------------------------------------------
@@ -438,10 +640,12 @@ function requireAdmin_(b) {
 function adminOrders_(b) {
   requireAdmin_(b);
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) ? String(b.date) : today_();
+  const evId = String(b.eventId || '');
   const list = readTable_('Orders').map(ordFromRow_)
-    .filter(function (o) { return o.date === date; })
+    .filter(function (o) { return o.date === date && (!evId || o.eventId === evId); })
     .sort(function (a, z) { return a.createdAt < z.createdAt ? -1 : 1; });
-  return { ok: true, date: date, today: today_(), mode: String(cfg_().MODE || 'TEST').toUpperCase(), shopName: String(cfg_().SHOP_NAME || ''), ordering: orderingState_(), orders: list.map(pubOrder_) };
+  return { ok: true, date: date, today: today_(), mode: String(cfg_().MODE || 'TEST').toUpperCase(), shopName: String(cfg_().SHOP_NAME || ''),
+           ordering: orderingState_(), events: loadEvents_().map(pubEvent_), eventId: evId, orders: list.map(pubOrder_) };
 }
 
 function adminConfirm_(b) {
@@ -469,7 +673,7 @@ function settingsView_() {
       days: daysOf_(c.ORDER_DAYS), message: String(c.CLOSED_MESSAGE || 'ขณะนี้ปิดรับออเดอร์')
     },
     ordering: orderingState_(),
-    menu: loadMenu_().map(function (m) { return { id: m.id, name: m.name, cat: m.cat, unavailable: !!m.unavailable }; })
+    menu: loadMenu_().map(function (m) { return { id: m.id, name: m.name, cat: m.cat, shop: m.shop, unavailable: !!m.unavailable }; })
   };
 }
 function adminSettings_(b) { requireAdmin_(b); return settingsView_(); }
@@ -525,11 +729,18 @@ function handleWebhook_(body) {
   });
 }
 
+// กลุ่มที่ระบบรับสลิป: GROUP_ID ในหน้า Config + GROUP_ID ของทุกกิจกรรม
+function knownGroups_() {
+  const g = loadEvents_().map(function (e) { return e.groupId; });
+  g.push(String(cfg_().GROUP_ID || ''));
+  return g.filter(Boolean);
+}
+
 function handleEvent_(ev) {
   const c = cfg_(), src = ev.source || {};
   if (ev.type === 'join') {
-    if (src.groupId && String(c.GROUP_ID || '') !== src.groupId)
-      reply_(ev.replyToken, 'สวัสดีครับ บอทเข้ากลุ่มแล้ว\nGroupId: ' + src.groupId + '\n(นำไปใส่ช่อง GROUP_ID ในหน้า Config ของชีต)');
+    if (src.groupId && knownGroups_().indexOf(src.groupId) < 0)
+      reply_(ev.replyToken, 'สวัสดีครับ บอทเข้ากลุ่มแล้ว\nGroupId: ' + src.groupId + '\n(นำไปใส่ช่อง GROUP_ID ของกิจกรรมในชีต Events หรือหน้า Config)');
     return;
   }
   if (ev.type !== 'message' || !ev.message) return;
@@ -539,7 +750,7 @@ function handleEvent_(ev) {
     return;
   }
   if (m.type !== 'image') return;
-  if (!c.GROUP_ID || src.groupId !== String(c.GROUP_ID)) return;      // รับเฉพาะกลุ่มที่ตั้งไว้
+  if (!src.groupId || knownGroups_().indexOf(src.groupId) < 0) return;  // รับเฉพาะกลุ่มที่ตั้งไว้
   handleSlipImage_(ev);
 }
 
@@ -551,28 +762,33 @@ function handleSlipImage_(ev) {
   cache.put('m_' + mid, '1', 21600);
 
   // ไม่มีออเดอร์ค้างชำระ = ไม่ใช่สลิปของระบบนี้ → เงียบ ไม่เสียค่า OCR (กันรูปอาหาร/รูปอื่นในกลุ่ม)
-  const mine = candidates_(readTable_('Orders').map(ordFromRow_), uid);
+  const gid = ev.source.groupId;
+  const mine = candidates_(readTable_('Orders').map(ordFromRow_), uid, gid);
   if (!mine.length) return;
 
   let text;
   try { text = ocr_(lineContent_(mid)); }
   catch (err) {
     console.error('OCR: ' + err.message);
-    markPending_(uid, mid, 'ระบบอ่านสลิปขัดข้อง', ev.replyToken);
+    markPending_(uid, mid, 'ระบบอ่านสลิปขัดข้อง', ev.replyToken, gid);
     return;
   }
-  processSlip_(uid, text, ev.replyToken, mid);
+  processSlip_(uid, text, ev.replyToken, mid, gid);
 }
 
 // ออเดอร์ที่ยังรับสลิปได้ของผู้ใช้ (ใหม่สุดก่อน) — "over" รอแอดมินอยู่แล้ว จึงไม่รับเพิ่ม
-function candidates_(orders, uid) {
-  return orders.filter(function (o) { return o.userId === uid && o.status !== 'paid' && o.status !== 'over'; })
+// groupId: รับเฉพาะออเดอร์ของกิจกรรมที่ผูกกับกลุ่มนี้ (ไม่ระบุ = ทุกกลุ่ม ใช้ตอนทดสอบ)
+function candidates_(orders, uid, groupId) {
+  const events = groupId ? loadEvents_() : [];
+  return orders.filter(function (o) {
+    return o.userId === uid && o.status !== 'paid' && o.status !== 'over' && (!groupId || groupOf_(o.eventId, events) === groupId);
+  })
     .sort(function (a, z) { return a.createdAt < z.createdAt ? 1 : -1; });
 }
 
 // แกนตรวจสลิป: แยกจากการโหลดรูป เพื่อทดสอบได้ (ดู testSlipText)
-function processSlip_(uid, text, replyToken, messageId) {
-  const parsed = parseSlipText(text, { payeeLast4: payeeLast4_() });
+function processSlip_(uid, text, replyToken, messageId, groupId) {
+  const parsed = parseSlipText(text, { payeeLast4: '' });            // ผู้รับตรวจทีหลัง ตามร้านของออเดอร์ที่จับคู่ได้
   if (parsed.amount == null && !parsed.ref) {
     reply_(replyToken, '🔍 อ่านรูปนี้ไม่ได้ ถ้าเป็นสลิปโอนเงิน ลองส่งรูปที่ชัดขึ้นอีกครั้ง หรือรอแอดมินตรวจให้');
     return { status: 'unreadable' };
@@ -585,14 +801,17 @@ function processSlip_(uid, text, replyToken, messageId) {
     const pays = readTable_('Payments');
     if (messageId && pays.some(function (p) { return String(p.messageId) === String(messageId); })) return { status: 'dupmsg' };
     const usedRefs = pays.filter(function (p) { return isTrue_(p.consumed) && p.ref; }).map(function (p) { return String(p.ref); });
-    const open = candidates_(readTable_('Orders').map(ordFromRow_), uid);
+    const open = candidates_(readTable_('Orders').map(ordFromRow_), uid, groupId);
     if (!open.length) return { status: 'noorder' };
 
-    let ord = open[0];
-    if (parsed.amount != null) {                                        // มีหลายออเดอร์ → เลือกใบที่ยอดค้างตรงกับสลิป
-      const hit = open.filter(function (o) { return round2_(o.total - o.paidAmount) === parsed.amount; })[0];
-      if (hit) ord = hit;
-    }
+    // มีหลายออเดอร์ (หลายร้าน/หลายรอบ) → ให้คะแนน: ผู้รับตรงร้าน +2, ยอดตรงยอดค้าง +1
+    const payeeHit = function (o) { const l4 = shopInfo_(o.shop).last4; return !!l4 && text.indexOf(l4) >= 0; };
+    let ord = open[0], best = -1;
+    open.forEach(function (o) {
+      const sc = (payeeHit(o) ? 2 : 0) + (parsed.amount != null && round2_(o.total - o.paidAmount) === parsed.amount ? 1 : 0);
+      if (sc > best) { best = sc; ord = o; }
+    });
+    parsed.payeeOk = payeeHit(ord);
     const remaining = round2_(ord.total - ord.paidAmount);
     const j = judgeSlip(parsed, remaining, usedRefs, new Date(), { maxAgeHours: maxAge });
 
@@ -609,23 +828,23 @@ function processSlip_(uid, text, replyToken, messageId) {
       slipTime: parsed.datetime ? fmt_(parsed.datetime, 'yyyy-MM-dd HH:mm:ss') : '',
       payeeOk: parsed.payeeOk ? 'TRUE' : 'FALSE', status: j.status, msg: msg, consumed: consumed ? 'TRUE' : 'FALSE'
     });
-    result = { status: j.status, orderId: ord.orderId, name: ord.name, msg: msg };
+    result = { status: j.status, orderId: ord.orderId, name: ord.name, shop: ord.shop, msg: msg };
   } finally { lock.releaseLock(); }
 
   const ICON = { paid: '✅', short: '⚠️', over: '⚠️', pending: '🔍', dup: '❌' };
-  let line = (ICON[result.status] || '') + ' ' + result.name + ' — ' + result.msg + ' (ออเดอร์ ' + result.orderId + ')';
+  let line = (ICON[result.status] || '') + ' ' + result.name + ' — ' + result.msg + ' (ออเดอร์ ' + result.orderId + (result.shop ? ' · ' + result.shop : '') + ')';
   if (result.status === 'short') line += '\nโอนส่วนที่ขาดแล้วส่งสลิปอีกใบได้เลย';
   reply_(replyToken, line);
   return result;
 }
 
 // OCR ใช้ไม่ได้ → ตั้งออเดอร์ใหม่สุดเป็น "รอตรวจ" ให้แอดมินดูรูปในกลุ่มเอง
-function markPending_(uid, messageId, why, replyToken) {
+function markPending_(uid, messageId, why, replyToken, groupId) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   let ord;
   try {
-    ord = candidates_(readTable_('Orders').map(ordFromRow_), uid)[0];
+    ord = candidates_(readTable_('Orders').map(ordFromRow_), uid, groupId)[0];
     if (!ord) return;
     const t = nowStr_();
     updateRow_('Orders', ord.row, { status: 'pending', updatedAt: t, lastMsg: why + ' รอแอดมินตรวจ' });
